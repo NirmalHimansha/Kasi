@@ -1,0 +1,6 @@
+{
+  "name": "Kasi",
+  "description": "Offline personal money manager for Sri Lanka with integer-cent accounting, accounts, categories, transactions, loans, debts, goals, budgets, and reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
