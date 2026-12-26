@@ -62,16 +62,17 @@ import com.example.ui.viewmodel.AccountsViewModel
 fun AccountEditorScreen(
     accountId: Long,
     viewModel: AccountsViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    initialType: AccountType = AccountType.CASH
 ) {
     var existingAccount by remember { mutableStateOf<AccountEntity?>(null) }
     var canDelete by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
-    var type by remember { mutableStateOf(AccountType.CASH) }
+    var type by remember { mutableStateOf(initialType) }
     var currency by remember { mutableStateOf(CurrencyCode.LKR) }
     var openingBalanceText by remember { mutableStateOf("") }
     var colorHex by remember { mutableLongStateOf(KasiIcons.colorPalette.first()) }
-    var iconKey by remember { mutableStateOf("wallet") }
+    var iconKey by remember { mutableStateOf(KasiIcons.defaultKeyForAccount(initialType)) }
     var includeInTotal by remember { mutableStateOf(true) }
     var isArchived by remember { mutableStateOf(false) }
     var nameError by remember { mutableStateOf<String?>(null) }

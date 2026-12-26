@@ -137,9 +137,25 @@ fun TransactionRowCard(
     onDelete: (() -> Unit)? = null
 ) {
     val kasiColors = LocalKasiColors.current
-    val isIncome = tx.type.countsAsIncomeReport
-    val amountColor = if (isIncome) kasiColors.income else kasiColors.expense
-    val signedCents = if (isIncome) tx.amountCents else -tx.amountCents
+    val isInflow = tx.type == com.example.domain.model.TransactionType.INCOME ||
+        tx.type == com.example.domain.model.TransactionType.LOAN_DISBURSEMENT ||
+        tx.type == com.example.domain.model.TransactionType.DEBT_BORROWED ||
+        tx.type == com.example.domain.model.TransactionType.DEBT_REPAY_IN
+    val isNeutral = tx.type == com.example.domain.model.TransactionType.TRANSFER ||
+        tx.type == com.example.domain.model.TransactionType.LOAN_DISBURSEMENT ||
+        tx.type == com.example.domain.model.TransactionType.LOAN_PRINCIPAL ||
+        tx.type == com.example.domain.model.TransactionType.DEBT_LENT ||
+        tx.type == com.example.domain.model.TransactionType.DEBT_BORROWED ||
+        tx.type == com.example.domain.model.TransactionType.DEBT_REPAY_IN ||
+        tx.type == com.example.domain.model.TransactionType.DEBT_REPAY_OUT
+    val amountColor = when {
+        tx.type.countsAsIncomeReport -> kasiColors.income
+        tx.type.countsAsExpenseReport -> kasiColors.expense
+        isInflow -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val signedCents = if (isInflow) tx.amountCents else -tx.amountCents
+    val showSign = tx.type != com.example.domain.model.TransactionType.TRANSFER
 
     KasiCard(
         onClick = onClick,
@@ -151,8 +167,18 @@ fun TransactionRowCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconBadge(
-                iconKey = category?.iconKey ?: "category",
-                colorHex = category?.colorHex ?: 0xFF9CA3AF,
+                iconKey = category?.iconKey ?: when (tx.type) {
+                    com.example.domain.model.TransactionType.TRANSFER -> "credit_card"
+                    com.example.domain.model.TransactionType.LOAN_DISBURSEMENT,
+                    com.example.domain.model.TransactionType.LOAN_PRINCIPAL,
+                    com.example.domain.model.TransactionType.LOAN_INTEREST -> "bank"
+                    com.example.domain.model.TransactionType.DEBT_LENT,
+                    com.example.domain.model.TransactionType.DEBT_BORROWED,
+                    com.example.domain.model.TransactionType.DEBT_REPAY_IN,
+                    com.example.domain.model.TransactionType.DEBT_REPAY_OUT -> "family_restroom"
+                    else -> "category"
+                },
+                colorHex = category?.colorHex ?: if (isNeutral) 0xFF9CA3AF else 0xFFF5A623,
                 size = 40.dp,
                 iconSize = 18.dp
             )
@@ -178,7 +204,7 @@ fun TransactionRowCard(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = MoneyFormatter.format(signedCents, tx.currency, showSign = true, hidden = hideBalances),
+                text = MoneyFormatter.format(signedCents, tx.currency, showSign = showSign, hidden = hideBalances),
                 style = KasiMoneyStyleSmall,
                 color = amountColor
             )

@@ -14,9 +14,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Dashboard
@@ -53,18 +55,25 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.example.data.local.entity.TransactionEntity
+import com.example.domain.model.AccountType
 import com.example.ui.navigation.KasiRoute
 import com.example.ui.screens.AccountEditorScreen
 import com.example.ui.screens.AccountsScreen
 import com.example.ui.screens.CategoriesScreen
+import com.example.ui.screens.CreditCardDetailScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.LoanDetailScreen
+import com.example.ui.screens.LoansHubScreen
 import com.example.ui.screens.MoreScreen
 import com.example.ui.screens.QuickTransactionSheet
 import com.example.ui.screens.TransactionsScreen
 import com.example.ui.theme.KasiTheme
 import com.example.ui.viewmodel.AccountsViewModel
 import com.example.ui.viewmodel.CategoriesViewModel
+import com.example.ui.viewmodel.CreditCardsViewModel
 import com.example.ui.viewmodel.DashboardViewModel
+import com.example.ui.viewmodel.DebtsViewModel
+import com.example.ui.viewmodel.LoansViewModel
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.TransactionEvent
 import com.example.ui.viewmodel.TransactionsViewModel
@@ -94,9 +103,10 @@ private data class TopLevelTab(
 )
 
 private val topLevelTabs = listOf(
-    TopLevelTab("Dashboard", KasiRoute.Dashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
+    TopLevelTab("Home", KasiRoute.Dashboard, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
     TopLevelTab("Ledger", KasiRoute.Transactions, Icons.AutoMirrored.Rounded.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong, "nav_transactions"),
     TopLevelTab("Accounts", KasiRoute.Accounts, Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_accounts"),
+    TopLevelTab("Loans", KasiRoute.LoansHub, Icons.Rounded.AccountBalance, Icons.Outlined.AccountBalance, "nav_loans"),
     TopLevelTab("More", KasiRoute.More, Icons.Rounded.MoreHoriz, Icons.Outlined.MoreHoriz, "nav_more")
 )
 
@@ -111,12 +121,18 @@ private fun KasiAppShell(mainViewModel: MainViewModel) {
     val accountsViewModel: AccountsViewModel = hiltViewModel()
     val categoriesViewModel: CategoriesViewModel = hiltViewModel()
     val transactionsViewModel: TransactionsViewModel = hiltViewModel()
+    val loansViewModel: LoansViewModel = hiltViewModel()
+    val debtsViewModel: DebtsViewModel = hiltViewModel()
+    val creditCardsViewModel: CreditCardsViewModel = hiltViewModel()
 
     val prefs by mainViewModel.preferences.collectAsStateWithLifecycle()
     val dashboardState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
     val accountsState by accountsViewModel.uiState.collectAsStateWithLifecycle()
     val categoriesState by categoriesViewModel.uiState.collectAsStateWithLifecycle()
     val transactionsState by transactionsViewModel.uiState.collectAsStateWithLifecycle()
+    val loansState by loansViewModel.uiState.collectAsStateWithLifecycle()
+    val debtsState by debtsViewModel.uiState.collectAsStateWithLifecycle()
+    val creditCardsState by creditCardsViewModel.uiState.collectAsStateWithLifecycle()
 
     var showQuickTxSheet by remember { mutableStateOf(false) }
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
@@ -151,6 +167,18 @@ private fun KasiAppShell(mainViewModel: MainViewModel) {
         accountsViewModel.messages.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
+    }
+
+    LaunchedEffect(Unit) {
+        loansViewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    }
+
+    LaunchedEffect(Unit) {
+        debtsViewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
+    }
+
+    LaunchedEffect(Unit) {
+        creditCardsViewModel.messages.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
     val openQuickEntry: (TransactionEntity?) -> Unit = { tx ->
@@ -253,6 +281,15 @@ private fun KasiAppShell(mainViewModel: MainViewModel) {
                             onToggleDisplayCurrency = dashboardViewModel::toggleDisplayCurrency,
                             onAddAccount = { navController.navigate(KasiRoute.AccountEditor(0L)) },
                             onEditAccount = { id -> navController.navigate(KasiRoute.AccountEditor(id)) },
+                            onOpenCreditCard = { id -> navController.navigate(KasiRoute.CreditCardDetail(id)) },
+                            onOpenLoanDetail = { id -> navController.navigate(KasiRoute.LoanDetail(id)) },
+                            onOpenLoansHub = {
+                                navController.navigate(KasiRoute.LoansHub) {
+                                    popUpTo<KasiRoute.Dashboard> { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                             onEditTransaction = openQuickEntry,
                             onViewAllTransactions = {
                                 navController.navigate(KasiRoute.Transactions) {
@@ -278,8 +315,80 @@ private fun KasiAppShell(mainViewModel: MainViewModel) {
                         AccountsScreen(
                             uiState = accountsState,
                             onAddAccount = { navController.navigate(KasiRoute.AccountEditor(0L)) },
-                            onEditAccount = { id -> navController.navigate(KasiRoute.AccountEditor(id)) },
+                            onEditAccount = { id ->
+                                val isCard = accountsState.activeAccounts.any { it.account.id == id && it.account.type == AccountType.CREDIT_CARD }
+                                if (isCard) {
+                                    navController.navigate(KasiRoute.CreditCardDetail(id))
+                                } else {
+                                    navController.navigate(KasiRoute.AccountEditor(id))
+                                }
+                            },
                             onToggleIncludeInTotal = { accountsViewModel.toggleIncludeInTotal(it.account) }
+                        )
+                    }
+
+                    composable<KasiRoute.LoansHub> {
+                        LoansHubScreen(
+                            loansState = loansState,
+                            cardsState = creditCardsState,
+                            debtsState = debtsState,
+                            onOpenLoanDetail = { id -> navController.navigate(KasiRoute.LoanDetail(id)) },
+                            onOpenCardDetail = { id -> navController.navigate(KasiRoute.CreditCardDetail(id)) },
+                            onAddCreditCardAccount = {
+                                navController.navigate(
+                                    KasiRoute.AccountEditor(0L, AccountType.CREDIT_CARD.name)
+                                )
+                            },
+                            onCreateLoan = loansViewModel::createLoan,
+                            onPayCard = { from, card, amt, fee, note ->
+                                creditCardsViewModel.payCard(from, card, amt, fee, note) {}
+                            },
+                            onCreateDebt = { person, dir, cur, amt, accId, dateDay, dueDay, isExisting, note ->
+                                debtsViewModel.createDebt(person, dir, cur, amt, accId, dateDay, dueDay, isExisting, note) {}
+                            },
+                            onRecordDebtRepayment = { ds, acc, amt, note ->
+                                debtsViewModel.recordRepayment(ds.debt, acc.id, amt, note) {}
+                            },
+                            onWriteOffDebt = debtsViewModel::writeOff
+                        )
+                    }
+
+                    composable<KasiRoute.LoanDetail> { entry ->
+                        val args = entry.toRoute<KasiRoute.LoanDetail>()
+                        val loan = (loansState.activeLoans + loansState.closedLoans).firstOrNull { it.loan.id == args.loanId }?.loan
+                        LoanDetailScreen(
+                            loanId = args.loanId,
+                            uiState = loansState,
+                            onRecordPayment = { accId, cap, intr, fee, inst, isExtra, mode, note ->
+                                loan?.let {
+                                    loansViewModel.recordPayment(it, accId, cap, intr, fee, inst, isExtra, mode, note) {}
+                                }
+                            },
+                            onEditInstallment = loansViewModel::updateInstallment,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable<KasiRoute.CreditCardDetail> { entry ->
+                        val args = entry.toRoute<KasiRoute.CreditCardDetail>()
+                        CreditCardDetailScreen(
+                            accountId = args.accountId,
+                            cardsState = creditCardsState,
+                            onSaveDetail = { limit, stDay, dueDay, minBps, defPayId, issuer, last4 ->
+                                creditCardsViewModel.saveCardDetail(args.accountId, limit, stDay, dueDay, minBps, defPayId, issuer, last4) {}
+                            },
+                            onPayCard = { from, card, amt, fee, note ->
+                                creditCardsViewModel.payCard(from, card, amt, fee, note) {}
+                            },
+                            onCreateEppLoan = { lender, cur, principal, rateBps, method, term, startDay, inst, dueDay, cardId, note ->
+                                loansViewModel.createLoan(
+                                    lender, cur, principal, rateBps, method, term, startDay, inst, dueDay,
+                                    null, cardId, false, 0L, note
+                                ) { newId -> navController.navigate(KasiRoute.LoanDetail(newId)) }
+                            },
+                            onOpenLoanDetail = { id -> navController.navigate(KasiRoute.LoanDetail(id)) },
+                            onEditAccount = { navController.navigate(KasiRoute.AccountEditor(args.accountId)) },
+                            onBack = { navController.popBackStack() }
                         )
                     }
 
@@ -302,10 +411,14 @@ private fun KasiAppShell(mainViewModel: MainViewModel) {
 
                     composable<KasiRoute.AccountEditor> { entry ->
                         val args = entry.toRoute<KasiRoute.AccountEditor>()
+                        val initialType = args.initialTypeName?.let {
+                            runCatching { AccountType.valueOf(it) }.getOrNull()
+                        } ?: AccountType.CASH
                         AccountEditorScreen(
                             accountId = args.accountId,
                             viewModel = accountsViewModel,
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            initialType = initialType
                         )
                     }
                 }

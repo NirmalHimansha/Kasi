@@ -13,6 +13,9 @@ import com.example.data.local.DefaultCategories
 import com.example.data.local.KasiDatabase
 import com.example.data.local.dao.AccountDao
 import com.example.data.local.dao.CategoryDao
+import com.example.data.local.dao.CreditCardDetailDao
+import com.example.data.local.dao.DebtDao
+import com.example.data.local.dao.LoanDao
 import com.example.data.local.dao.TransactionDao
 import dagger.Module
 import dagger.Provides
@@ -38,6 +41,7 @@ object AppModule {
             KasiDatabase::class.java,
             KasiDatabase.DB_NAME
         )
+            .addMigrations(KasiDatabase.MIGRATION_1_2)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)
@@ -67,6 +71,15 @@ object AppModule {
 
     @Provides
     fun provideTransactionDao(db: KasiDatabase): TransactionDao = db.transactionDao()
+
+    @Provides
+    fun provideCreditCardDetailDao(db: KasiDatabase): CreditCardDetailDao = db.creditCardDetailDao()
+
+    @Provides
+    fun provideLoanDao(db: KasiDatabase): LoanDao = db.loanDao()
+
+    @Provides
+    fun provideDebtDao(db: KasiDatabase): DebtDao = db.debtDao()
 
     @Provides
     @Singleton

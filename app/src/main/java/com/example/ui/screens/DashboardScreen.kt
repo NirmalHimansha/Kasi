@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.TransactionEntity
 import com.example.domain.calculator.AccountBalance
+import com.example.domain.calculator.UpcomingDueKind
+import com.example.domain.model.AccountType
 import com.example.domain.util.MoneyFormatter
 import com.example.domain.util.MonthBoundaryHelper
 import com.example.ui.components.EmptyStateCard
@@ -52,6 +54,10 @@ import com.example.ui.theme.KasiMoneyStyleMedium
 import com.example.ui.theme.KasiMoneyStyleSmall
 import com.example.ui.theme.LocalKasiColors
 import com.example.ui.viewmodel.DashboardUiState
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val dashDueFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 @Composable
 fun DashboardScreen(
@@ -60,6 +66,9 @@ fun DashboardScreen(
     onToggleDisplayCurrency: () -> Unit,
     onAddAccount: () -> Unit,
     onEditAccount: (Long) -> Unit,
+    onOpenCreditCard: (Long) -> Unit,
+    onOpenLoanDetail: (Long) -> Unit,
+    onOpenLoansHub: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
     onViewAllTransactions: () -> Unit,
     modifier: Modifier = Modifier
@@ -212,7 +221,13 @@ fun DashboardScreen(
                                     DashboardAccountTile(
                                         item = item,
                                         hideBalances = prefs.hideBalances,
-                                        onClick = { onEditAccount(item.account.id) }
+                                        onClick = {
+                                            if (item.account.type == AccountType.CREDIT_CARD) {
+                                                onOpenCreditCard(item.account.id)
+                                            } else {
+                                                onEditAccount(item.account.id)
+                                            }
+                                        }
                                     )
                                 }
                             }
@@ -329,6 +344,64 @@ fun DashboardScreen(
                                         currency = prefs.displayCurrency,
                                         hideBalances = prefs.hideBalances
                                     )
+                                }
+                            }
+                        }
+
+                        // Upcoming Loan Installments, Credit Card Due & People Debts
+                        if (uiState.upcomingDueItems.isNotEmpty()) {
+                            item {
+                                KasiCard {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Upcoming due",
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        TextButton(onClick = onOpenLoansHub) { Text("Manage") }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        uiState.upcomingDueItems.take(4).forEach { due ->
+                                            val accent = when (due.kind) {
+                                                UpcomingDueKind.DEBT_LENT -> kasiColors.income
+                                                UpcomingDueKind.CREDIT_CARD_DUE -> MaterialTheme.colorScheme.primary
+                                                else -> kasiColors.expense
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(due.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(
+                                                        "${due.subtitle} · ${due.dueDate.format(dashDueFmt)}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                TextButton(
+                                                    onClick = {
+                                                        when (due.kind) {
+                                                            UpcomingDueKind.LOAN_INSTALLMENT -> onOpenLoanDetail(due.referenceId)
+                                                            UpcomingDueKind.CREDIT_CARD_DUE -> onOpenCreditCard(due.referenceId)
+                                                            else -> onOpenLoansHub()
+                                                        }
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        MoneyFormatter.formatCompact(due.amountCents, due.currency, prefs.hideBalances),
+                                                        style = KasiMoneyStyleSmall,
+                                                        color = accent
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
